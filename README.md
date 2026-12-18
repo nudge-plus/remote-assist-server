@@ -103,10 +103,11 @@ Please follow this [doc](https://rustdesk.com/docs/en/self-host/rustdesk-server-
 | 文件 | 改动 |
 | --- | --- |
 | `src/qingtui_auth.rs`（新增） | 开关读取 `enabled()`；`verify(token) -> Option<accountId>`：向 `QINGTUI_AUTH_URL` POST，请求头 `Authorization: Bearer <token>`，HTTP 2xx 且 JSON `code == 0` 才算通过，`accountId` 取自 `data.accountId`；token 不写日志 |
-| `src/rendezvous_server.rs` | ① UDP RegisterPk 闸门：在 uuid/pk、id 长度、IP 限频之后校验 token，空 token 直接回 `QINGTUI_AUTH_FAILED`，非空则异步调 `verify` 并把结果经 `Data::RegisterPkAuth` 回投 io_loop，不阻塞；原注册逻辑原样抽成 `handle_register_pk`。② TCP 21116 / WS 21118 的 PunchHoleRequest 开头校验 token，失败回 `PunchHoleResponse.failure = QINGTUI_AUTH_FAILED`（新增 `send_punch_hole_auth_failed`）。③ io_loop 增加 5 分钟定时器（`PEER_CLEAN_INTERVAL = 300_000`）清理过期 peer。④ 启动日志打印 `qingtui auth enabled: url=..., peer_ttl=...s, clean_interval=300s` 或 `qingtui auth disabled` |
+| `src/rendezvous_server.rs` | ① UDP RegisterPk 闸门：在 uuid/pk、id 长度、IP 限频之后校验 token，空 token 直接回 `QINGTUI_AUTH_FAILED`，非空则异步调 `verify` 并把结果经 `Data::RegisterPkAuth` 回投 io_loop，不阻塞；原注册逻辑原样抽成 `handle_register_pk`。② TCP 21116 / WS 21118 的 PunchHoleRequest 开头校验 token，失败回 `PunchHoleResponse.failure = QINGTUI_AUTH_FAILED`（新增 `send_punch_hole_auth_failed`）。③ io_loop 增加 5 分钟定时器（`PEER_CLEAN_INTERVAL = 300_000`）清理过期 peer。④ 启动日志打印 `qingtui auth enabled: url=..., peer_ttl=...s, clean_interval=300s` 或 `qingtui auth disabled`。⑤ `get_pk` 里 `IdPk` 路径跟随上游 hbb_common main（`e6fe9c3` 将 `IdPk` 从 `message.proto` 移到 `rendezvous.proto`）改为 `rendezvous_proto::IdPk` |
 | `src/database.rs` | 新增 `delete_peers_before(ttl_secs)`：按 `created_at < datetime('now', '-<ttl> seconds')` 查询并删除 `peer` 表记录，返回被删 id 列表 |
 | `src/peer.rs` | 新增 `PeerMap::clean_expired_peers(ttl_secs)`：调用数据库删除并同步清内存 map，日志 `qingtui: removed N expired peer(s), ttl=...s: [...]` |
 | `src/lib.rs` | 增加 `mod qingtui_auth;` |
+| `Cargo.lock` | 随 hbb_common 更新重算依赖，并固定 `ed25519 1.5.0` 使用 `signature 1.5.0`（否则会被解析到不兼容的 `signature 2.2.0` 导致编译失败） |
 | `.gitmodules` | 子模块地址 `git@github.com:chenyingyong/hbb_common.git` |
 
 ## 4. 子模块 `libs/hbb_common` 改了什么
